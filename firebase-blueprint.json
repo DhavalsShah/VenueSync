@@ -1,0 +1,39 @@
+{
+  "entities": {
+    "Zone": {
+      "title": "Zone",
+      "description": "A zone inside the venue.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "density": { "type": "number" },
+        "status": { "type": "string", "enum": ["Low", "Moderate", "High", "Critical"] },
+        "isPublished": { "type": "boolean" }
+      },
+      "required": ["name", "density", "status", "isPublished"]
+    },
+    "Amenity": {
+      "title": "Amenity",
+      "description": "An amenity inside a zone.",
+      "type": "object",
+      "properties": {
+        "zoneId": { "type": "string" },
+        "name": { "type": "string" },
+        "type": { "type": "string", "enum": ["Bathroom", "Food", "Beverage", "Exit"] },
+        "waitTime": { "type": "integer" },
+        "isPublished": { "type": "boolean" }
+      },
+      "required": ["zoneId", "name", "type", "waitTime", "isPublished"]
+    }
+  },
+  "firestore": {
+    "/zones/{zoneId}": {
+      "schema": { "$ref": "#/entities/Zone" },
+      "description": "Stores venue zones."
+    },
+    "/amenities/{amenityId}": {
+      "schema": { "$ref": "#/entities/Amenity" },
+      "description": "Stores amenities."
+    }
+  }
+}

@@ -1,0 +1,70 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Primitive Helpers
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isSignedIn() { return request.auth != null; }
+    function isVerified() { return isSignedIn() && request.auth.token.email_verified == true; }
+    function isAdmin() {
+      return isSignedIn() && (
+        request.auth.token.email == 'Dhavalshah1993@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // Entities
+    function isValidZone(data) {
+      return data.keys().hasAll(['name', 'density', 'status', 'isPublished']) && data.keys().size() == 4
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 100
+        && data.density is number && data.density >= 0 && data.density <= 100
+        && data.status is string && data.status in ['Low', 'Moderate', 'High', 'Critical']
+        && data.isPublished is bool;
+    }
+
+    function isValidAmenity(data) {
+      return data.keys().hasAll(['zoneId', 'name', 'type', 'waitTime', 'isPublished']) && data.keys().size() == 5
+        && data.zoneId is string && isValidId(data.zoneId)
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 100
+        && data.type is string && data.type in ['Bathroom', 'Food', 'Beverage', 'Exit']
+        && data.waitTime is number && data.waitTime >= 0 && data.waitTime <= 500
+        && data.isPublished is bool;
+    }
+
+    match /zones/{zoneId} {
+      allow get: if isValidId(zoneId) && resource.data.isPublished == true;
+      allow list: if resource.data.isPublished == true;
+
+      allow create: if isAdmin() && isValidId(zoneId) && isValidZone(incoming());
+      allow update: if (isAdmin() && isValidZone(incoming()) && (
+        (incoming().diff(existing()).affectedKeys().hasOnly(['name', 'density', 'status', 'isPublished']))
+      ));
+      allow delete: if isAdmin() && isValidId(zoneId);
+    }
+
+    match /amenities/{amenityId} {
+      allow get: if isValidId(amenityId) && resource.data.isPublished == true;
+      allow list: if resource.data.isPublished == true;
+
+      allow create: if isAdmin() && isValidId(amenityId) && isValidAmenity(incoming()) && exists(/databases/$(database)/documents/zones/$(incoming().zoneId));
+      allow update: if (isAdmin() && isValidAmenity(incoming()) && (
+        (incoming().diff(existing()).affectedKeys().hasOnly(['zoneId', 'name', 'type', 'waitTime', 'isPublished']))
+      ));
+      allow delete: if isAdmin() && isValidId(amenityId);
+    }
+
+    match /admins/{adminId} {
+      allow get: if isAdmin() && isValidId(adminId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(adminId);
+      allow delete: if isAdmin() && isValidId(adminId);
+    }
+  }
+}
